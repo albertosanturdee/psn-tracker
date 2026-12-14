@@ -71,7 +71,7 @@ function counts(){return `<div class="card row">${[['Platino','p','pl'],['Oro','
 function home(){
  if(!db.games.length)return `<div class="card">Aún no hay datos. Ve a ⚙️ para cargar datos DEMO o añade juegos a mano en "Mis juegos". La sincronización con PSN llegará en la siguiente fase.</div>`;
  const rec=[...db.games].filter(g=>g.last).sort((a,b)=>b.last.localeCompare(a.last));
- const nx=db.games.filter(g=>hasPl(g)&&!plDone(g)&&g.status=='Jugando').sort((a,b)=>pct(b)-pct(a))[0];
+ const _c=db.games.filter(g=>hasPl(g)&&!plDone(g)&&pct(g)>0&&g.status!='Abandonado'&&g.status!='Pausado'),_j=_c.filter(g=>g.status=='Jugando'),nx=(_j.length?_j:_c).sort((a,b)=>pct(b)-pct(a))[0];
  const top=[...db.games].sort((a,b)=>pct(b)-pct(a))[0];
  return counts()+`<div class="mu" style="margin:-4px 4px 12px">${sum('b')+sum('s')+sum('g')+sum('p')} trofeos · ${db.games.length} juegos</div>`+
  (nx?`<div class="card row sp" onclick="openGame('${nx.id}')"><div><div class="mu">Próximo platino</div><div class="b">${esc(nx.name)}</div><div class="mu">Faltan ${total(nx)-earned(nx)} trofeos</div></div>${ring(pct(nx))}</div>`:'')+
@@ -229,4 +229,5 @@ async function psnTest(){
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 render();
-</script></body></html>
+</script>
+<script src="psn.js"></script></body></html>
