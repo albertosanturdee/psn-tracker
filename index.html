@@ -60,6 +60,7 @@ const earned=g=>(+g.b||0)+(+g.s||0)+(+g.g||0)+(+g.p||0);
 const total=g=>(+g.tb||0)+(+g.ts||0)+(+g.tg||0)+(+g.tp||0);
 const pct=g=>total(g)?Math.round(earned(g)/total(g)*100):0;
 const hasPl=g=>(+g.tp||0)>0, plDone=g=>(+g.p||0)>0;
+const baseE=g=>g.base?g.base.b+g.base.s+g.base.g+g.base.p:earned(g),baseT=g=>g.base?g.base.tb+g.base.ts+g.base.tg+g.base.tp:total(g),baseP=g=>baseT(g)?Math.round(baseE(g)/baseT(g)*100):0,isDone=g=>g.status=='Completado'||(baseT(g)>0&&baseE(g)>=baseT(g)),dlcLeft=g=>(g.dlc&&g.dlc.length)?' · DLC '+g.dlc.reduce((a,d)=>a+d.e,0)+'/'+g.dlc.reduce((a,d)=>a+d.t,0):'',fmtH=s=>(s/3600).toFixed(1).replace('.0','')+' h';
 function diffLabel(d){if(!d)return'Sin datos';return d<=2?'Muy fácil':d<=4?'Fácil':d<=6?'Moderado':d<=8?'Difícil':d==9?'Muy difícil':'Extremadamente difícil'}
 function guide(name){return 'https://www.google.com/search?q='+encodeURIComponent(name+' platinum trophy guide')}
 function ring(p){return `<div class="ring" style="background:conic-gradient(var(--blue) ${p*3.6}deg,var(--card2) 0)"><span>${p}%</span></div>`}
@@ -71,10 +72,10 @@ function counts(){return `<div class="card row">${[['Platino','p','pl'],['Oro','
 function home(){
  if(!db.games.length)return `<div class="card">Aún no hay datos. Ve a ⚙️ para cargar datos DEMO o añade juegos a mano en "Mis juegos". La sincronización con PSN llegará en la siguiente fase.</div>`;
  const rec=[...db.games].filter(g=>g.last).sort((a,b)=>b.last.localeCompare(a.last));
- const _c=db.games.filter(g=>hasPl(g)&&!plDone(g)&&pct(g)>0&&g.status!='Abandonado'&&g.status!='Pausado'),_j=_c.filter(g=>g.status=='Jugando'),nx=(_j.length?_j:_c).sort((a,b)=>pct(b)-pct(a))[0];
+ const nx=db.games.find(g=>g.id==db.nextGid&&!plDone(g));
  const top=[...db.games].sort((a,b)=>pct(b)-pct(a))[0];
  return counts()+`<div class="mu" style="margin:-4px 4px 12px">${sum('b')+sum('s')+sum('g')+sum('p')} trofeos · ${db.games.length} juegos</div>`+
- (nx?`<div class="card row sp" onclick="openGame('${nx.id}')"><div><div class="mu">Próximo platino</div><div class="b">${esc(nx.name)}</div><div class="mu">Faltan ${total(nx)-earned(nx)} trofeos</div></div>${ring(pct(nx))}</div>`:'')+
+ (nx?`<div class="card row sp" onclick="openGame('${nx.id}')"><div><div class="mu">Próximo platino</div><div class="b">${esc(nx.name)}</div><div class="mu">Faltan ${baseT(nx)-baseE(nx)} trofeos del juego base${dlcLeft(nx)}</div></div>${ring(baseP(nx))}</div><div class="mu" style="text-align:right;margin:-6px 6px 10px" onclick="pickNext()">Cambiar próximo platino</div>`:`<div class="card" onclick="pickNext()"><div class="b">🎯 Elige tu próximo platino</div><div class="mu">Toca para seleccionar el juego</div></div>`)+
  `<div class="card"><div class="mu">Mayor progreso</div><div class="b">${esc(top.name)} · ${pct(top)}%</div></div>
  <div class="card"><div class="b" style="margin-bottom:8px">Últimos juegos</div>${rec.slice(0,5).map(g=>`<div class="row sp" style="padding:6px 0" onclick="openGame('${g.id}')"><span>${esc(g.name)}</span><span class="mu">${g.last}</span></div>`).join('')||'<span class="mu">Sin fechas</span>'}</div>
  <div class="card">Pendientes de platino: <b>${db.games.filter(g=>hasPl(g)&&!plDone(g)).length}</b></div>`}
@@ -231,4 +232,5 @@ if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 render();
 </script>
 <script src="psn.js"></script>
-<script src="extras.js"></script></body></html>
+<script src="extras.js"></script>
+<script src="fixes.js"></script></body></html>

@@ -30,10 +30,10 @@ async function psnToken(force){
  const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error('Sesión caducada: vuelve a pegar el NPSSO en ⚙️');
  localStorage.setItem('psn_refresh',d.refreshToken||rt);sessionStorage.setItem('psn_access',d.accessToken);
  sessionStorage.setItem('psn_exp',Date.now()+(d.expiresIn||3600)*1000);return d.accessToken}
-async function psnGet(path){
+async function psnGet(path,svc){
  for(let i=0;i<4;i++){
   const a=await psnToken(i==1);
-  const r=await fetch(WURL()+'/trophy/'+path,{headers:{Authorization:'Bearer '+a}});
+  const r=await fetch(WURL()+'/'+(svc||'trophy')+'/'+path,{headers:{Authorization:'Bearer '+a}});
   if(r.status==401&&i<2){sessionStorage.removeItem('psn_exp');continue}
   if(r.status==429){plog('PSN pide esperar… reintentando');await sleep(8000*(i+1));continue}
   const d=await r.json().catch(()=>({}));
@@ -77,6 +77,7 @@ async function syncTitles(){
   const any=(e.bronze||0)+(e.silver||0)+(e.gold||0)+(e.platinum||0)>0;
   base.last=any?(t.lastUpdatedDateTime||'').slice(0,10):'';
   if(g)Object.assign(g,base);else db.games.push({id:t.npCommunicationId,status:t.progress==100?'Completado':'Pendiente',...base})}
+ for(const g of db.games)if(g.psnId&&isDone(g)&&g.status!='Abandonado')g.status='Completado';
  save();return all.length}
 async function syncGameTrophies(g){
  const q='?npServiceName='+(g.svc||'trophy');
@@ -84,18 +85,46 @@ async function syncGameTrophies(g){
  const usr=await psnGet('users/me/npCommunicationIds/'+g.psnId+'/trophyGroups/all/trophies'+q);
  const um={};(usr.trophies||[]).forEach(t=>um[t.trophyId]=t);
  const list=(def.trophies||[]).map(t=>{const u=um[t.trophyId]||{};
-  return{id:t.trophyId,n:t.trophyName||'',d:t.trophyDetail||'',type:t.trophyType,icon:t.trophyIconUrl,hid:!!t.trophyHidden,
+  return{id:t.trophyId,n:t.trophyName||'',d:t.trophyDetail||'',type:t.trophyType,icon:t.trophyIconUrl,hid:!!t.trophyHidden,grp:t.trophyGroupId||'default',
    earned:!!u.earned,date:u.earnedDateTime||'',rare:u.trophyRare,rate:u.trophyEarnedRate}});
  await IDB.set('tr:'+g.psnId,list);
+ const cnt=(a,ty)=>a.filter(t=>t.type==ty).length,cnE=(a,ty)=>a.filter(t=>t.type==ty&&t.earned).length;
+ const bs=list.filter(t=>t.grp=='default');
+ g.base={tb:cnt(bs,'bronze'),ts:cnt(bs,'silver'),tg:cnt(bs,'gold'),tp:cnt(bs,'platinum'),b:cnE(bs,'bronze'),s:cnE(bs,'silver'),g:cnE(bs,'gold'),p:cnE(bs,'platinum')};
+ const ids=[...new Set(list.map(t=>t.grp))].filter(k=>k!='default').sort(),names={};
+ if(ids.length){try{const gg=await psnGet('npCommunicationIds/'+g.psnId+'/trophyGroups'+q);(gg.trophyGroups||[]).forEach(x=>names[x.trophyGroupId]=x.trophyGroupName)}catch(e){}}
+ g.dlc=ids.map(k=>{const a=list.filter(t=>t.grp==k);return{id:k,name:names[k]||('DLC '+k),e:a.filter(t=>t.earned).length,t:a.length,
+  b:cnE(a,'bronze'),s:cnE(a,'silver'),g:cnE(a,'gold'),tb:cnt(a,'bronze'),ts:cnt(a,'silver'),tg:cnt(a,'gold')}});
  const pl=list.find(t=>t.type=='platinum'&&t.earned);if(pl)g.plDate=pl.date.slice(0,10);
  const ds=list.filter(t=>t.earned&&t.date).map(t=>t.date).sort();if(ds.length&&!g.startManual)g.start=ds[0].slice(0,10);
- g.nHidden=list.filter(t=>t.hid).length;g.trUp=g.lastUp||'x';save();TC=null;return list}
+ g.nHidden=list.filter(t=>t.hid).length;g.trUp=g.lastUp||'x';g.v=2;
+ if(isDone(g)&&g.status!='Abandonado')g.status='Completado';
+ save();TC=null;return list}
+const nn=s=>(s||'').replace(/[™®©]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
+function parseDur(s){const m=/^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?$/.exec(s||'');return m?(+(m[1]||0)*3600+ +(m[2]||0)*60+ +(m[3]||0)):0}
+async function syncPlaytime(){
+ let off=0,all=[];
+ while(true){
+  const d=await psnGet('users/me/titles?limit=200&offset='+off,'gamelist');const part=d.titles||[];all.push(...part);
+  plog('Tiempo de juego: '+all.length+(d.totalItemCount?'/'+d.totalItemCount:''));
+  if(!part.length||d.nextOffset==null||all.length>=(d.totalItemCount||0))break;off=d.nextOffset;await sleep(300)}
+ const pc=t=>{const c=(t.category||'').toLowerCase();return c.includes('ps5')?'PS5':c.includes('ps4')?'PS4':''};
+ let matched=0;
+ for(const g of db.games){
+  if(!g.psnId)continue;
+  let ms=all.filter(t=>nn(t.name)==nn(g.name)&&pc(t)==g.plat);
+  if(!ms.length){const x=all.filter(t=>nn(t.name)==nn(g.name));if(x.length==1&&(g.plat=='PS4'||g.plat=='PS5'))ms=x}
+  if(!ms.length)continue;matched++;
+  g.psnSecs=ms.reduce((a,t)=>a+parseDur(t.playDuration),0);g.plays=ms.reduce((a,t)=>a+(+t.playCount||0),0);
+  g.firstPlayed=ms.map(t=>t.firstPlayedDateTime||'').filter(Boolean).sort()[0]||'';g.lastPlayed=ms.map(t=>t.lastPlayedDateTime||'').filter(Boolean).sort().pop()||''}
+ db.playSync={at:new Date().toISOString(),total:all.length,matched};save()}
 async function doSync(auto){
  if(BUSY)return;BUSY=true;CANCEL=false;
  try{
   plog('Sincronizando perfil…');await syncProfile();
   plog('Sincronizando juegos…');await syncTitles();
-  const todo=db.games.filter(g=>g.psnId&&earned(g)>0&&g.trUp!==(g.lastUp||'x'));
+  try{plog('Sincronizando tiempo de juego…');await syncPlaytime()}catch(e){plog('Tiempo de juego no disponible: '+e.message);await sleep(1500)}
+  const todo=db.games.filter(g=>g.psnId&&earned(g)>0&&(g.trUp!==(g.lastUp||'x')||g.v!==2));
   let i=0;
   for(const g of todo){
    if(CANCEL){plog('Cancelado. Pulsa Sincronizar para continuar.');break}
