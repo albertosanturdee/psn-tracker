@@ -44,6 +44,15 @@ TY.bronze[0]=tyc('#cd7f32');TY.silver[0]=tyc('#c4c4cc');TY.gold[0]=tyc('#ffcc33'
 .cn{font-size:12.5px;font-weight:600;margin-top:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cm{font-size:11px;color:#8e8e99;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:14px}
 .srch{border-radius:99px!important;margin:10px 0 14px!important}
+.lst{display:flex;flex-direction:column;gap:10px}
+.li{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:12px;align-items:center;background:rgba(27,27,32,.88);border-radius:18px;padding:10px}
+.li .th{width:64px;height:64px;border-radius:14px;overflow:hidden;background:#1b1b20}
+.li .th img{width:100%;height:100%;object-fit:cover;display:block}
+.li .th .ph{width:100%;height:100%;display:grid;place-items:center;font-size:20px;font-weight:700;color:#4a4a58;background:linear-gradient(160deg,#20202a,#14141a)}
+.li .tx{min-width:0}
+.li .nm{font-weight:600;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.li .sb{font-size:12px;color:#8e8e99;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;min-height:15px}
+.li .rt{display:flex;flex-direction:column;align-items:flex-end;gap:4px;font-size:13px;font-weight:700}
 .sortlab{display:flex;align-items:center;gap:4px;color:#8e8e99}
 .sortlab select{all:unset;color:#8e8e99;font-size:15px;width:auto;padding:0}
 `;document.head.appendChild(s);
@@ -52,7 +61,7 @@ TY.bronze[0]=tyc('#cd7f32');TY.silver[0]=tyc('#c4c4cc');TY.gold[0]=tyc('#ffcc33'
 nav=function(){$('#nav').innerHTML=`<div class="pn">${TABS.map(t=>`<button class="${t[0]==tab?'on':''}" onclick="go('${t[0]}')">${ic(NI[t[0]],22)}<span>${t[2]}</span></button>`).join('')}</div>`};
 function addCtx(){tab=='wish'?editWish():editGame()}
 function hdr(){const h=document.querySelector('header');if(!h)return;
- h.innerHTML=`<h1 id="title">${TABS.find(t=>t[0]==tab)[2]}</h1><div class="hb">${(tab=='games'||tab=='wish')?`<button onclick="addCtx()">${ic('plus',22)}</button>`:''}<button onclick="openSearch()">${ic('search',22)}</button><button onclick="openSettings()">${ic('sliders',22)}</button></div>`}
+ h.innerHTML=`<h1 id="title">${TABS.find(t=>t[0]==tab)[2]}</h1><div class="hb"><button onclick="openSearch()">${ic('search',22)}</button><button onclick="openSettings()">${ic('sliders',22)}</button></div>`}
 const _r3=render;
 render=function(){hdr();_r3()};
 
@@ -64,25 +73,25 @@ const metaLine=(d,df)=>[d?'⏱ '+d:'',df?'★ '+df+'/10':''].filter(Boolean).joi
 function ownedOf(w){const k=nn(w.name);const c=db.games.filter(g=>g.psnId&&nn(g.name)==k);return c.find(g=>g.plat==w.plat)||c[0]}
 
 /* ---------- Mis juegos ---------- */
-const GTABS=[['all','library','Todos'],['play','gamepad','Jugando'],['back','archive','Pendientes'],['done','check','Completados'],['plat','trophy','Con platino'],['drop','xcircle','Pausa / abandono']];
-F.gt=F.gt||'all';F.status='Todos';if(F.sort=='name')F.sort='last';
-const TABOK={all:()=>1,play:g=>g.status=='Jugando'&&!isDone(g),back:g=>g.status=='Pendiente'&&!isDone(g),done:g=>isDone(g),plat:g=>plDone(g),drop:g=>g.status=='Pausado'||g.status=='Abandonado'};
+const GTABS=[['all','library','Todos'],['back','archive','Sin platinar'],['done','check','Completados'],['plat','trophy','Con platino']];
+F.gt='all';F.status='Todos';if(F.sort=='name')F.sort='last';
+const TABOK={all:()=>1,back:g=>hasPl(g)&&!plDone(g),done:g=>isDone(g),plat:g=>plDone(g)};
 function gamesFiltered(){
  const q=(F.q||'').toLowerCase();
  const r=db.games.filter(g=>TABOK[F.gt](g)&&(!q||g.name.toLowerCase().includes(q))&&(F.plat=='Todas'||g.plat==F.plat)&&({todos:1,plat:plDone(g),platpend:hasPl(g)&&!plDone(g),dlcpend:(g.dlc||[]).some(d=>d.e<d.t),d1:g.diff>=1&&g.diff<=4,d2:g.diff>=5&&g.diff<=6,d3:g.diff>=7,dn:!g.diff})[F.x||'todos']);
  const S={name:(a,b)=>a.name.localeCompare(b.name),pct:(a,b)=>baseP(b)-baseP(a),last:(a,b)=>(b.last||'').localeCompare(a.last||''),n:(a,b)=>total(b)-total(a),hrs:(a,b)=>(b.psnSecs||0)-(a.psnSecs||0),diff:(a,b)=>(b.diff||0)-(a.diff||0)};
  return r.sort(S[F.sort]||S.last)}
+const thumb=(url,name)=>`<div class="th">${url?`<img src="${esc(url)}" loading="lazy" alt="">`:`<div class="ph">${esc(initials(name))}</div>`}</div>`;
 function gCard(g){
- const b=`${g.demo?'<span class="bd" style="top:8px;left:8px;background:#e08a00;color:#000">DEMO</span>':''}<span class="bd" style="left:8px;bottom:8px">${baseP(g)}%</span>${plDone(g)?`<span class="bd" style="right:8px;top:8px;color:#8cd9ff">${ic('trophy',14)}</span>`:''}`;
- return `<div onclick="openGame('${g.id}')">${cover(g.icon,g.name,b)}<div class="cn">${esc(g.name)}</div><div class="cm">${esc(metaLine(durTxt(g),g.diff))||'&nbsp;'}</div></div>`}
-const gridG=r=>r.map(gCard).join('')||'<div class="mu" style="grid-column:1/-1;text-align:center;padding:40px">Sin juegos</div>';
+ return `<div class="li" onclick="openGame('${g.id}')">${thumb(g.icon,g.name)}<div class="tx"><div class="nm">${esc(g.name)}${g.demo?' <span class="pill demo">DEMO</span>':''}</div><div class="sb">${g.plat} · base ${baseE(g)}/${baseT(g)}${dlcLeft(g)}</div><div class="sb">${esc(gMeta(g))||'&nbsp;'}</div></div><div class="rt"><span>${baseP(g)}%</span>${plDone(g)?`<span style="color:#8cd9ff">${ic('trophy',16)}</span>`:''}</div></div>`}
+const gridG=r=>r.map(gCard).join('')||'<div class="mu" style="text-align:center;padding:40px">Sin juegos</div>';
 games=function(){
  const r=gamesFiltered();
  return `<div class="tabs">${GTABS.map(t=>`<div class="tab ${F.gt==t[0]?'on':''}" onclick="F.gt='${t[0]}';render()">${ic(t[1],22)}${F.gt==t[0]?`<span>${t[2]}</span>`:''}</div>`).join('')}</div>
  <div class="row sp" style="margin:16px 2px 4px"><div><span class="b" style="font-size:21px">Juegos</span> <span class="mu" id="gc" style="font-size:21px;margin-left:6px">${r.length}</span></div>
  <div class="row" style="gap:16px"><span class="sortlab" onclick="gFilters()">${ic('sliders',16)} Filtros</span><label class="sortlab">${ic('sort',16)}<select onchange="F.sort=this.value;render()">${[['last','Reciente'],['name','A-Z'],['pct','% base'],['n','Nº trofeos'],['hrs','Horas'],['diff','Dificultad (guía)'],['rar','Platino más raro'],['plong','Platino más largo (horas PSN)']].map(x=>`<option value="${x[0]}" ${F.sort==x[0]?'selected':''}>${x[1]}</option>`).join('')}</select></label></div></div>
  <input class="srch" placeholder="Buscar en tu biblioteca" value="${esc(F.q||'')}" oninput="F.q=this.value;drawGames()">
- <div id="gg" class="grid3">${gridG(r)}</div>
+ <div id="gg" class="lst">${gridG(r)}</div>
  <div class="mu" style="margin:14px 2px;font-size:11px">«Completado» = juego base al 100% (sin DLC). Las portadas de PSN son cuadradas y se recortan.</div>`};
 function drawGames(){const r=gamesFiltered();const e=$('#gg');if(e)e.innerHTML=gridG(r);const c=$('#gc');if(c)c.textContent=r.length}
 partial=drawGames;
@@ -92,24 +101,20 @@ function gFilters(){
  <button class="btn g" style="margin-top:12px" onclick="F.plat='Todas';F.x='todos';F.q='';closeM()">Quitar filtros</button>`)}
 
 /* ---------- Wishlist ---------- */
-const WTABS=[['Todos','library','Todos'],['Quiero platinar','bookmark','Quiero'],['Próximamente','clock','Próximamente'],['Actualmente jugando','gamepad','Jugando'],['En pausa','pause','En pausa'],['Platino conseguido','trophy','Platino'],['Descartado','xcircle','Descartado']];
-if(!WTABS.some(t=>t[0]==F.wstat))F.wstat='Todos';
 const hoursNum=t=>{const m=String(t||'').replace(',','.').match(/\d+(\.\d+)?/);return m?+m[0]:0};
 function wFiltered(){
- const r=db.wish.filter(w=>F.wstat=='Todos'||w.status==F.wstat);
+ const r=db.wish.slice();
  const S={prio:(a,b)=>b.prio-a.prio,diff:(a,b)=>(b.diff||0)-(a.diff||0),dur:(a,b)=>hoursNum(b.hours)-hoursNum(a.hours),date:(a,b)=>b.added.localeCompare(a.added)};
  return r.sort(S[F.wsort]||S.prio)}
 const PC=['#8e8e99','#ffb020','#ff5a5f'];
 function wCard(w){
  const o=ownedOf(w);
- const b=`${o?`<span class="bd" style="left:8px;top:8px;color:#5dd68a">${ic('check',13)} Tuyo</span>`:''}<span class="bd" style="right:8px;top:8px;color:${PC[w.prio]}">${PR[w.prio]}</span>`;
- return `<div onclick="editWish('${w.id}')">${cover(w.cover,w.name,b)}<div class="cn">${esc(w.name)}</div><div class="cm">${esc(metaLine(w.hours,w.diff))||'&nbsp;'}</div></div>`}
+ return `<div class="li" onclick="editWish('${w.id}')">${thumb(w.cover,w.name)}<div class="tx"><div class="nm">${esc(w.name)}</div><div class="sb">${w.plat}${o?' · <span style="color:#5dd68a">✓ En tu biblioteca</span>':''}</div><div class="sb">${esc(metaLine(w.hours,w.diff))||'&nbsp;'}</div></div><div class="rt" style="color:${PC[w.prio]}">${PR[w.prio]}</div></div>`}
 wish=function(){
  const r=wFiltered();
- return `<div class="tabs">${WTABS.map(t=>`<div class="tab ${F.wstat==t[0]?'on':''}" onclick="F.wstat='${t[0]}';render()">${ic(t[1],22)}${F.wstat==t[0]?`<span>${t[2]}</span>`:''}</div>`).join('')}</div>
- <div class="row sp" style="margin:16px 2px 12px"><div><span class="b" style="font-size:21px">Juegos</span> <span class="mu" style="font-size:21px;margin-left:6px">${r.length}</span></div>
+ return `<div class="row sp" style="margin:6px 2px 14px"><div><span class="b" style="font-size:21px">Juegos</span> <span class="mu" style="font-size:21px;margin-left:6px">${r.length}</span></div>
  <label class="sortlab">${ic('sort',16)}<select onchange="F.wsort=this.value;render()">${[['prio','Prioridad'],['diff','Dificultad'],['dur','Duración'],['date','Reciente']].map(x=>`<option value="${x[0]}" ${(F.wsort||'prio')==x[0]?'selected':''}>${x[1]}</option>`).join('')}</select></label></div>
- <div class="grid3">${r.map(wCard).join('')||'<div class="mu" style="grid-column:1/-1;text-align:center;padding:40px">Wishlist vacía. Pulsa + o usa la lupa para buscar juegos.</div>'}</div>`};
+ <div class="lst">${r.map(wCard).join('')||'<div class="mu" style="text-align:center;padding:40px">Wishlist vacía. Usa la lupa para buscar un juego y añadirlo.</div>'}</div>`};
 
 /* ---------- Importar resumen de guia (texto pegado por ti) ---------- */
 function parseGuide(t){
@@ -151,6 +156,7 @@ editWish=function(id){
  const o=ownedOf(w);let html='';
  if(o)html+=`<div class="card"><div class="b" style="color:#5dd68a">✓ Ya lo tienes en tu biblioteca de PSN</div><div class="mu" style="margin:4px 0">${o.plat} · base ${baseE(o)}/${baseT(o)} (${baseP(o)}%)${dlcLeft(o)}</div><button class="btn" onclick="gameTrophies('${o.id}')">Ver lista de trofeos</button><button class="btn g" onclick="openGame('${o.id}')">Abrir ficha del juego</button></div>`;
  html+=guideCard('w',id,w.name)+((w.runs!=null||w.miss!=null||w.online!=null)?`<div class="card mu">Partidas mínimas: ${w.runs??'—'} · Perdibles: ${w.miss??'—'} · Online: ${w.online??'—'}</div>`:'');
+ const st=$('#w_st');if(st){st.style.display='none';if(st.previousElementSibling)st.previousElementSibling.style.display='none'}
  h.insertAdjacentHTML('afterend',html)};
 const _og3=openGame;
 openGame=function(id){
@@ -174,9 +180,6 @@ function gMeta(g){
  const a=durTxt(g)?'⏱ '+durTxt(g):(g.psnSecs?'▶ '+fmtH(g.psnSecs):'');
  const b=g.diff?'★ '+g.diff+'/10':(g.plRate!=null&&hasPl(g)?'◆ '+fmtRate(g.plRate)+'%':'');
  return [a,b].filter(Boolean).join(' · ')}
-gCard=function(g){
- const b=`${g.demo?'<span class="bd" style="top:8px;left:8px;background:#e08a00;color:#000">DEMO</span>':''}<span class="bd" style="left:8px;bottom:8px">${baseP(g)}%</span>${plDone(g)?`<span class="bd" style="right:8px;top:8px;color:#8cd9ff">${ic('trophy',14)}</span>`:''}`;
- return `<div onclick="openGame('${g.id}')">${cover(g.icon,g.name,b)}<div class="cn">${esc(g.name)}</div><div class="cm">${esc(gMeta(g))||'&nbsp;'}</div></div>`};
 const _gf=gamesFiltered;
 gamesFiltered=function(){
  let r=_gf();
