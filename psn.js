@@ -96,6 +96,7 @@ async function syncGameTrophies(g){
  g.dlc=ids.map(k=>{const a=list.filter(t=>t.grp==k);return{id:k,name:names[k]||('DLC '+k),e:a.filter(t=>t.earned).length,t:a.length,
   b:cnE(a,'bronze'),s:cnE(a,'silver'),g:cnE(a,'gold'),tb:cnt(a,'bronze'),ts:cnt(a,'silver'),tg:cnt(a,'gold')}});
  const pl=list.find(t=>t.type=='platinum'&&t.earned);if(pl)g.plDate=pl.date.slice(0,10);
+ const pp=list.find(t=>t.type=='platinum');if(pp&&pp.rate){g.plRate=parseFloat(pp.rate);g.plRare=pp.rare}
  const ds=list.filter(t=>t.earned&&t.date).map(t=>t.date).sort();if(ds.length&&!g.startManual)g.start=ds[0].slice(0,10);
  g.nHidden=list.filter(t=>t.hid).length;g.trUp=g.lastUp||'x';g.v=2;
  if(isDone(g)&&g.status!='Abandonado')g.status='Completado';
